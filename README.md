@@ -1,36 +1,81 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# HRM
 
-## Getting Started
+Next.js HR app with Prisma and PostgreSQL.
 
-First, run the development server:
+## Run with Docker
+
+1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+2. In the `hrm` folder, start everything:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+docker compose up --build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+3. Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Useful checks:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+# App + database
+curl http://localhost:3000/api/health
 
-## Learn More
+# Seeded departments
+curl http://localhost:3000/api/departments
+```
 
-To learn more about Next.js, take a look at the following resources:
+Stop:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+docker compose down
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Reset database volume:
 
-## Deploy on Vercel
+```bash
+docker compose down -v
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Local development (hot reload)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Start only Postgres in Docker, then run Next.js on your machine:
+
+```bash
+docker compose up db -d
+npm install
+npx prisma generate
+npx prisma migrate deploy
+npm run dev
+```
+
+`.env` should be:
+
+```
+DATABASE_URL=postgresql://hrm:hrm@localhost:5432/hrm
+```
+
+## API
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/health` | App + database status |
+| GET | `/api/departments` | List departments |
+| POST | `/api/departments` | Create department |
+| GET | `/api/employees` | List employees |
+| POST | `/api/employees` | Create employee |
+| POST | `/api/auth/register` | Register a user |
+
+Register:
+
+```bash
+curl -X POST http://localhost:3000/api/auth/register ^
+  -H "Content-Type: application/json" ^
+  -d "{\"name\":\"Ali\",\"email\":\"ali@example.com\",\"password\":\"secret1\",\"role\":\"ADMIN\"}"
+```
+
+Create employee (`departmentId` 1 = HR, 2 = Engineering, 3 = Finance, 4 = Operations):
+
+```bash
+curl -X POST http://localhost:3000/api/employees ^
+  -H "Content-Type: application/json" ^
+  -d "{\"name\":\"Sara\",\"email\":\"sara@example.com\",\"designation\":\"Engineer\",\"departmentId\":2}"
+```
