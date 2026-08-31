@@ -1,5 +1,14 @@
+// we use the Next.js API route to handle user registration.
+//  The code defines a POST request handler that processes incoming registration data,
+//  validates it, 
+// checks for existing users, 
+// hashes the password,
+//  and creates a new user in the database using Prisma. 
+// It also handles errors and returns appropriate responses based on the outcome of the registration process.
+
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
+
 import { prisma } from "@/libs/prisma";
 
 export async function POST(request) {
