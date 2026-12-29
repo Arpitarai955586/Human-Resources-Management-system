@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/libs/prisma";
+import { jsonError, requireAdmin } from "@/libs/auth";
 
 export async function GET() {
   try {
+    const { error } = await requireAdmin();
+    if (error) return error;
+
     const employees = await prisma.employee.findMany({
       include: { department: true },
       orderBy: { id: "asc" },
@@ -14,82 +18,43 @@ export async function GET() {
     });
   } catch (error) {
     console.error("Employee list error:", error);
-
-    return NextResponse.json(
-      {
-        success: false,
-        message: "Internal server error",
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return jsonError("Internal server error", 500);
   }
 }
 
 export async function POST(request) {
   try {
+    const { error } = await requireAdmin();
+    if (error) return error;
+
     const data = await request.json();
+    const name = String(data.name || "").trim();
+    const email = String(data.email || "")
+      .trim()
+      .toLowerCase();
+    const designation = String(data.designation || "").trim();
+    const departmentIdNumber = Number(data.departmentId);
 
-    const { name, email, designation, departmentId } = data;
-
-    // Validation
-    if (!name || !email || !designation || !departmentId) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "All fields are required",
-        },
-        { status: 400 }
-      );
+    if (!name || !email || !designation || !departmentIdNumber) {
+      return jsonError("All fields are required");
     }
 
-    const departmentIdNumber = Number(departmentId);
-
-    if (isNaN(departmentIdNumber)) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Invalid departmentId",
-        },
-        { status: 400 }
-      );
-    }
-
-    // Check department exists
     const department = await prisma.department.findUnique({
-      where: {
-        id: departmentIdNumber,
-      },
+      where: { id: departmentIdNumber },
     });
 
     if (!department) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: `Department with ID ${departmentIdNumber} not found`,
-        },
-        { status: 404 }
-      );
+      return jsonError(`Department with ID ${departmentIdNumber} not found`, 404);
     }
 
-    // Check duplicate email
-    const existingEmployee = await prisma.employee.findUnique({
-      where: {
-        email,
-      },
+    const existingEmployee = await prisma.employee.findFirst({
+      where: { email: { equals: email, mode: "insensitive" } },
     });
 
     if (existingEmployee) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Employee with this email already exists",
-        },
-        { status: 409 }
-      );
+      return jsonError("Employee with this email already exists", 409);
     }
 
-    // Create employee
     const employee = await prisma.employee.create({
       data: {
         name,
@@ -97,6 +62,7 @@ export async function POST(request) {
         designation,
         departmentId: departmentIdNumber,
       },
+      include: { department: true },
     });
 
     return NextResponse.json(
@@ -109,14 +75,6 @@ export async function POST(request) {
     );
   } catch (error) {
     console.error("Employee creation error:", error);
-
-    return NextResponse.json(
-      {
-        success: false,
-        message: "Internal server error",
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return jsonError("Internal server error", 500);
   }
 }

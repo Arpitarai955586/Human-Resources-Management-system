@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/libs/prisma";
+import { jsonError, requireAdmin, requireAuth } from "@/libs/auth";
 
 export async function GET() {
   try {
+    const { error } = await requireAuth();
+    if (error) return error;
+
     const departments = await prisma.department.findMany({
       orderBy: { id: "asc" },
     });
@@ -13,45 +17,28 @@ export async function GET() {
     });
   } catch (error) {
     console.error("Department list error:", error);
-
-    return NextResponse.json(
-      {
-        success: false,
-        message: "Internal server error",
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return jsonError("Internal server error", 500);
   }
 }
 
 export async function POST(request) {
   try {
+    const { error } = await requireAdmin();
+    if (error) return error;
+
     const data = await request.json();
-    const { name } = data;
+    const name = String(data.name || "").trim();
 
     if (!name) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Department name is required",
-        },
-        { status: 400 }
-      );
+      return jsonError("Department name is required");
     }
 
-    const existing = await prisma.department.findUnique({
-      where: { name },
+    const existing = await prisma.department.findFirst({
+      where: { name: { equals: name, mode: "insensitive" } },
     });
 
     if (existing) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Department with this name already exists",
-        },
-        { status: 409 }
-      );
+      return jsonError("Department with this name already exists", 409);
     }
 
     const department = await prisma.department.create({
@@ -68,14 +55,6 @@ export async function POST(request) {
     );
   } catch (error) {
     console.error("Department creation error:", error);
-
-    return NextResponse.json(
-      {
-        success: false,
-        message: "Internal server error",
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return jsonError("Internal server error", 500);
   }
 }

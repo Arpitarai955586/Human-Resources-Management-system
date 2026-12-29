@@ -23,11 +23,36 @@ model Employee {
 }
 
 model User {
-  id         Int      @id @default(autoincrement())
-  name       String
-  email      String   @unique
-  password   String
-  role       String
-  isLoggedIn Boolean  @default(false)
-  createdAt  DateTime @default(now())
+  id               Int          @id @default(autoincrement())
+  name             String
+  email            String       @unique
+  password         String
+  role             String
+  createdAt        DateTime     @default(now())
+  isLoggedIn       Boolean      @default(false)
+  resetToken       String?
+  resetTokenExpiry DateTime?
+  attendances      Attendance[]
+}
+
+model Announcement {
+  id        Int      @id @default(autoincrement())
+  title     String
+  content   String
+  postedBy  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Attendance {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  date      String
+  clockIn   String?
+  clockOut  String?
+  status    String   @default("PRESENT")
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@unique([userId, date])
 }

@@ -58,11 +58,20 @@ DATABASE_URL=postgresql://hrm:hrm@localhost:5432/hrm
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/health` | App + database status |
+| GET | `/api/auth/me` | Current signed-in user |
+| POST | `/api/auth/login` | Sign in and set session cookie |
+| POST | `/api/auth/logout` | Sign out |
 | GET | `/api/departments` | List departments |
 | POST | `/api/departments` | Create department |
 | GET | `/api/employees` | List employees |
 | POST | `/api/employees` | Create employee |
+| PUT | `/api/employees/:id` | Update employee |
+| DELETE | `/api/employees/:id` | Delete employee |
+| GET | `/api/announcements` | List announcements |
+| POST | `/api/announcements` | Create announcement |
 | POST | `/api/auth/register` | Register a user |
+
+Protected routes need the login cookie. Sign in first, then call the API from the same browser session.
 
 Register:
 

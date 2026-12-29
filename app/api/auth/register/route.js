@@ -1,93 +1,56 @@
-// we use the Next.js API route to handle user registration.
-//  The code defines a POST request handler that processes incoming registration data,
-//  validates it, 
-// checks for existing users, 
-// hashes the password,
-//  and creates a new user in the database using Prisma. 
-// It also handles errors and returns appropriate responses based on the outcome of the registration process.
-
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-
 import { prisma } from "@/libs/prisma";
+import { jsonError, normalizeEmail, sanitizeUser } from "@/libs/auth";
+
+const ALLOWED_ROLES = new Set(["EMPLOYEE", "MANAGER", "ADMIN"]);
 
 export async function POST(request) {
   try {
     const data = await request.json();
+    const name = String(data.name || "").trim();
+    const email = normalizeEmail(data.email);
+    const password = data.password;
+    const requestedRole = String(data.role || "EMPLOYEE").toUpperCase();
+    const role = ALLOWED_ROLES.has(requestedRole) ? requestedRole : "EMPLOYEE";
 
-    const { name, email, password, role } = data;
-
-    // Validation
     if (!name || !email || !password) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Name, email and password are required",
-        },
-        { status: 400 }
-      );
-    }
- // Check password length
-    if (password.length < 6) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Password must be at least 6 characters",
-        },
-        { status: 400 }
-      );
+      return jsonError("Name, email and password are required");
     }
 
-    // Check existing user
-    const existingUser = await prisma.user.findUnique({
-      where: {
-        email,
-      },
+    if (password.length < 6) {
+      return jsonError("Password must be at least 6 characters");
+    }
+
+    const existingUser = await prisma.user.findFirst({
+      where: { email: { equals: email, mode: "insensitive" } },
     });
 
     if (existingUser) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "User with this email already exists",
-        },
-        { status: 409 }
-      );
+      return jsonError("User with this email already exists", 409);
     }
-  // Hash password
+
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Create user
     const user = await prisma.user.create({
       data: {
         name,
         email,
         password: hashedPassword,
-        role: role || "EMPLOYEE",
+        role,
       },
     });
-
-    // Don't return password
-    const { password: _, ...userWithoutPassword } = user;
 
     return NextResponse.json(
       {
         success: true,
         message: "User registered successfully",
-        data: userWithoutPassword,
+        data: sanitizeUser(user),
       },
       { status: 201 }
     );
   } catch (error) {
     console.error("Registration error:", error);
-
-    return NextResponse.json(
-      {
-        success: false,
-        message: "Internal server error",
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return jsonError("Internal server error", 500);
   }
 }
